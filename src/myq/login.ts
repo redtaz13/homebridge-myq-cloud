@@ -8,6 +8,12 @@ import {
 import { MyQApiError, MyQInvalidCredentialsError, MyQInvalidMfaError } from './errors.js';
 import { createAuthorizationUrl, exchangeCode, type OAuthTokens } from './oauth.js';
 
+function debug(page: HttpPage): void {
+  if (process.env['MYQ_DEBUG']) {
+    console.error(`[myq] ${page.status} ${page.url}${page.location ? ` -> ${page.location}` : ''}`);
+  }
+}
+
 export class MyQLoginSession {
   private verifier: string | null = null;
   private mfaForm: MfaForm | null = null;
@@ -35,6 +41,7 @@ export class MyQLoginSession {
       'POST', new URL(form.action, page.url).toString(),
       { data: fields, headers: loginHeaders(page.url, true) },
     );
+    debug(submitted);
     followed = await this.followRedirects(submitted);
     if (followed.code !== null) {
       return this.exchange(followed.code);
@@ -66,6 +73,7 @@ export class MyQLoginSession {
       data: fields,
       headers: loginHeaders(this.mfaForm.pageUrl, true),
     });
+    debug(submitted);
     let followed = await this.followRedirects(submitted);
     raiseForAuthBlock(followed.page);
     followed = await this.followConsent(followed.code, followed.page);
@@ -114,6 +122,7 @@ export class MyQLoginSession {
 
   private async followRedirects(page: HttpPage): Promise<{ code: string | null; page: HttpPage }> {
     let current = page;
+    debug(current);
     for (let i = 0; i < 12; i++) {
       const target = redirectTarget(current);
       if (target === null) {
@@ -123,6 +132,7 @@ export class MyQLoginSession {
         return { code: redirectCode(target), page: current };
       }
       current = await this.session.requestPage('GET', target, { headers: loginHeaders() });
+      debug(current);
     }
     throw new MyQApiError('Too many redirects while completing MyQ sign-in');
   }
