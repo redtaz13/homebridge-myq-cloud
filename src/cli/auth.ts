@@ -53,6 +53,10 @@ async function main(): Promise<void> {
       const method = methodAnswer === 'sms' ? MFA_METHOD_SMS : MFA_METHOD_EMAIL;
       try {
         tokens = await login.start(email, password, method);
+        while (!tokens && login.hasPendingMfa) {
+          const code = (await rl.question('Enter the 6-digit verification code: ')).trim();
+          tokens = await login.submitMfa(code);
+        }
       } catch (e) {
         if (e instanceof MyQCloudflareChallengeError || e instanceof MyQAuthorizationDeniedError ||
             e instanceof MyQUnsupportedAuthPageError) {
@@ -62,10 +66,6 @@ async function main(): Promise<void> {
         } else {
           throw e;
         }
-      }
-      while (!tokens && login.hasPendingMfa) {
-        const code = (await rl.question('Enter the 6-digit verification code: ')).trim();
-        tokens = await login.submitMfa(code);
       }
     }
 
